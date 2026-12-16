@@ -1,203 +1,121 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plan Your Sabah Getaway — Card Section</title>
+<title>Image Slider — 图片滑动组件</title>
 
 <!-- ============================================================
      组件样式（这一段可以原样贴进投放后台）
      ============================================================ -->
-<style id="sbg-component-style">
-.sbg{
-  --sbg-ink:#0f294d;
-  --sbg-muted:#4a5f7d;
-  --sbg-line:#e7edf6;
-  --sbg-brand:#287dfa;
-  --sbg-tag:#1a6fe0;
-  --sbg-tagbg:#eaf2ff;
-  --sbg-radius:16px;
-  box-sizing:border-box;
-  max-width:1160px;          /* 内容宽度 1160，和页面其他模块对齐 */
+<style id="il-component-style">
+/* 外层 wrapper：透明时保持原来的样子；填了底色就变成整块 1160 宽的色板 */
+.il-wrap{
+  max-width:1160px;
   margin:0 auto;
-  padding:48px 0 56px;
-  background:transparent;     /* 背景透明，直接透出页面本身的底色 */
-  color:var(--sbg-ink);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased;
+  padding:20px 0 0;            /* 透明（默认）桌面：只留上 20，左右/下 0 */
+  box-sizing:border-box;
 }
-.sbg *,.sbg *::before,.sbg *::after{box-sizing:border-box}
-
-.sbg__head{display:flex;flex-direction:column;gap:8px;margin:0 0 26px;text-align:center}
-.sbg__head[hidden]{display:none}
-/* 没标题也没副标题时，上下都只留 40px（手机 20px） */
-.sbg[data-head="0"]{padding-top:40px;padding-bottom:40px}
-.sbg__title{margin:0;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.3px;color:var(--sbg-heading,#0f294d)}
-.sbg__sub{margin:0 auto;font-size:15px;line-height:1.6;color:var(--sbg-sub,#4a5f7d);max-width:680px}
-
-/* 网格：列数按卡片数量自动算（JS 里的 colsFor），默认 stretch —— 同一行卡片天然等高
-   4 张 → 4 列；5 张 → 3 列（3+2）；6 张 → 3 列（3×2）；8 张 → 4 列 */
-.sbg__grid{
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:20px;
-  align-items:stretch;
-}
-.sbg__grid[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
-.sbg__grid[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sbg__grid[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-.sbg__grid[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
-
-/* 平板：最多两列 */
-@media (max-width:1023px){
-  .sbg__grid[data-cols="3"],
-  .sbg__grid[data-cols="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.il-wrap--bg{
+  padding:30px 16px 16px;      /* 有底色 桌面：上 30 / 左右 16 / 下 16 */
+  border-radius:16px;          /* 容器圆角 桌面 16 */
 }
 
-.sbg-card{
-  display:flex;              /* 竖向弹性布局，卡片自己撑满整行高度 */
-  flex-direction:column;
-  height:100%;
-  background:#fff;
-  /* 设了文字区底色时，边框自动取同一个颜色（--sbg-cardline 由每张卡的内联变量给出） */
-  border:2px solid var(--sbg-cardline, var(--sbg-line));
-  border-radius:var(--sbg-radius);
+.il{
+  --il-radius:14px;            /* 图片圆角，改这一个值就行；设 0 即直角 */
+  display:block;
+  max-width:1160px;            /* 宽度上限；实际宽度按图片像素宽度收窄，不拉满 */
+  margin:0 auto;
+  padding:0;                   /* 留白全在 wrapper 上 */
+  -webkit-tap-highlight-color:transparent;
+}
+/* 标题区：没有标题也没有副标题时整块不输出 */
+.il__head{text-align:center;margin:0 0 18px}
+.il__title{margin:0;font-size:30px;line-height:1.25;font-weight:700;color:#0f294d}
+.il__sub{margin:8px 0 0;font-size:15px;line-height:1.6;color:#4a5f7d}
+.il__sub:first-child{margin-top:0}
+
+/* 轮播容器：高度由脚本按当前这张图同步，不同高度的图也能贴住 */
+.il__slider{position:relative}
+.il__viewport{
+  position:relative;
   overflow:hidden;
+  border-radius:var(--il-radius);
+  background:#eef3fa;
+  transition:height .32s ease;
+}
+/* 切换那一刻要立刻改高度，不能跟着过渡走，否则会露出底色 */
+.il__viewport.is-jump{transition:none}
+.il__track{
+  display:flex;
+  align-items:flex-start;
+  transition:transform .5s cubic-bezier(.33,.12,.25,1);
+  will-change:transform;
+}
+/* 从最后一张跳回第一张时用这个类把过渡关掉，做到无缝循环 */
+.il__track.is-jump{transition:none}
+
+.il__slide{
+  flex:0 0 100%;
+  display:block;
+  position:relative;
+  line-height:0;
   text-decoration:none;
   color:inherit;
-  box-shadow:0 2px 12px rgba(15,41,77,.06);
-  transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease;
 }
-/* 只有填了链接的卡片才有悬停/可点击状态 */
-.sbg-card:not(.sbg-card--static):hover{
-  transform:translateY(-4px);
-  box-shadow:0 12px 26px rgba(15,41,77,.14);
-  border-color:var(--sbg-cardline-hover, #d8e3f3);
-}
-.sbg-card--static{cursor:default}
+.il__slide:not([href]){cursor:default}
+/* 图片不设固定尺寸：宽度铺满容器，高度完全按图片自己的比例 */
+.il img{display:block;width:100%;height:auto;border:0}
+.il__slide[href]:hover img{opacity:.97}
 
-/* 投放后台常有全局兜底样式给 a / 卡片补一条白边（有时还带 !important），
-   这里用更高优先级 + !important 兜一层，保证边框颜色一定按卡片自己的底色走 */
-.sbg .sbg__grid .sbg-card{
-  border-width:2px !important;
-  border-style:solid !important;
-  border-color:var(--sbg-cardline, var(--sbg-line)) !important;
-}
+/* 手机图默认隐藏；这张图配了手机图且窄屏时才切换
+   （选择器比 .il img 更具体，否则 display:block 会盖过 none） */
+.il .il__mb{display:none}
 
-/* 图片区：强制 4:3，object-fit:cover 自动裁切，不需要人工对齐 */
-.sbg-card__media{
-  position:relative;
-  width:100%;
-  aspect-ratio:4 / 3;
-  background:linear-gradient(135deg,#dbe7f7 0%,#eef4fb 55%,#e3edf9 100%);
-  overflow:hidden;
-}
-.sbg-card__slide{
-  position:absolute;inset:0;
-  width:100%;height:100%;
-  object-fit:cover;object-position:center;
-  opacity:0;
-  transition:opacity .45s ease, transform .35s ease;
-}
-.sbg-card__slide.is-active{opacity:1}
-.sbg-card:not(.sbg-card--static):hover .sbg-card__slide.is-active{transform:scale(1.04)}
-
-/* 轮播圆点 */
-.sbg-card__dots{
-  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
-  display:flex;gap:5px;padding:4px 7px;border-radius:999px;
-  background:rgba(15,26,46,.32);
-  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
-  z-index:2;
-}
-.sbg-card__dot{
-  width:22px;height:3px;padding:0;border:0;border-radius:2px;
-  background:rgba(255,255,255,.55);cursor:pointer;
-  transition:background .2s ease, transform .2s ease;
-}
-.sbg-card__dot.is-active{background:#4f86ff}
-.sbg-card__dot:hover{transform:scaleY(1.8)}
-
-/* 没有填图片时的占位块 */
-.sbg-card__ph{
-  position:absolute;inset:0;
+/* 左右箭头（只有一张图时不输出） */
+.il__nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;padding:0;border:0;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
-  text-align:center;
-  font-size:12px;line-height:1.5;font-weight:600;letter-spacing:.4px;
-  color:#8ea3bd;text-transform:uppercase;
-  padding:16px;
+  background:rgba(15,41,77,.42);color:#fff;cursor:pointer;z-index:3;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:background .2s ease,opacity .2s ease;
 }
+.il__nav:hover{background:rgba(15,41,77,.64)}
+.il__nav--prev{left:14px}
+.il__nav--next{right:14px}
+.il__nav svg{width:20px;height:20px;display:block}
 
-/* 文字区：描述吃掉剩余高度，底部链接永远贴底 —— 卡片长短自动一致 */
-.sbg-card__body{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-  flex:1;
-  padding:16px 18px 18px;
-  background:var(--sbg-body,transparent);   /* 每张卡的文字区底色，留空就是透明 */
+/* 圆点 */
+.il__dots{
+  position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+  display:flex;gap:6px;padding:5px 9px;border-radius:999px;
+  background:rgba(15,26,46,.3);z-index:3;line-height:0;
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
 }
-/* 整段文字居中（在编辑器里切「文字对齐」） */
-.sbg[data-align="center"] .sbg-card__body{text-align:center}
-.sbg[data-align="center"] .sbg-card__tag{align-self:center}
-.sbg[data-align="center"] .sbg-card__link{align-self:center}
-.sbg-card__tag{
-  align-self:flex-start;
-  display:inline-block;
-  font-size:11px;
-  line-height:1.6;
-  font-weight:700;
-  letter-spacing:.5px;
-  text-transform:uppercase;
-  color:var(--sbg-tag,#1a6fe0);
-  background:var(--sbg-tagbg,#eaf2ff);
-  border-radius:999px;
-  padding:2px 10px;
+.il__dot{
+  width:20px;height:3px;padding:0;border:0;border-radius:2px;
+  background:rgba(255,255,255,.6);cursor:pointer;
+  transition:background .2s ease,transform .2s ease;
 }
-.sbg-card__title{
-  margin:0;
-  font-size:18px;
-  line-height:1.3;
-  font-weight:700;
-  color:var(--sbg-cardtitle,#0f294d);
-  /* 不预留空行：标题一行就是一行，下面紧接描述 */
-}
-.sbg-card__text{
-  margin:0;
-  flex:1;                    /* 撑满剩余空间，把链接压到底部 */
-  font-size:14px;
-  line-height:1.6;
-  color:var(--sbg-text,#4a5f7d);
-  /* 不限制行数：文字完整显示，卡片高度由同一行最高的那张决定 */
-}
-.sbg-card__link{
-  margin-top:10px;
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  font-size:14px;
-  font-weight:600;
-  color:var(--sbg-brand);
-}
-.sbg-card__link svg{
-  width:14px;height:14px;flex:none;
-  transition:transform .2s ease;
-}
-/* 填了文案但没填链接：半透明显示，不可点（深色底上自动变浅） */
-.sbg-card__link--off{color:var(--sbg-text,#4a5f7d);opacity:.65;cursor:default}
-.sbg-card:not(.sbg-card--static):hover .sbg-card__link svg{transform:translateX(3px)}
+.il__dot.is-active{background:#fff}
+.il__dot:hover{transform:scaleY(2)}
 
-/* 视口比 1160 窄时补上左右留白 */
-@media (max-width:1200px){
-  .sbg{padding-left:24px;padding-right:24px}
-}
-@media (max-width:640px){
-  .sbg{padding:32px 16px 40px}
-  .sbg[data-head="0"]{padding-top:20px;padding-bottom:20px}
-  .sbg__title{font-size:23px}
-  .sbg__sub{font-size:14px}
-  .sbg__grid[data-cols]{grid-template-columns:1fr;gap:16px}
-  .sbg-card__media{aspect-ratio:2 / 1}   /* 移动端按 2:1 裁切 */
+/* 手机/窄屏：切到手机图，上 16 / 左右 12；箭头保留（小一号），手指滑也照常可用 */
+@media (max-width:1023px){
+  .il-wrap{padding:16px 0 0}          /* 透明：手机 上 16，左右/下 0（外侧 12 由页面给） */
+  .il-wrap--bg{padding:20px 12px 12px;border-radius:12px}   /* 有底色 手机：上 20 / 左右 12 / 下 12 / 圆角 12 */
+  .il__head{margin:0 0 14px}
+  .il__title{font-size:22px}
+  .il__sub{font-size:13.5px;margin-top:6px}
+  .il__slide--split .il__pc{display:none}
+  .il__slide--split .il__mb{display:block}
+  .il__nav{width:36px;height:36px}
+  .il__nav--prev{left:10px}
+  .il__nav--next{right:10px}
+  .il__nav svg{width:16px;height:16px}
+  .il__dots{bottom:10px;gap:5px;padding:4px 7px}
+  .il__dot{width:16px}
 }
 </style>
 
@@ -206,941 +124,911 @@
      ============================================================ -->
 <style>
 html,body{margin:0;padding:0}
-body{background:#f2f5f9}
+body{background:#f2f5f9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.il-stage{padding:28px 16px 48px}
 
-/* 编辑按钮 */
 .sbg-edit-btn{
   position:fixed;right:22px;bottom:22px;z-index:60;
   display:inline-flex;align-items:center;gap:8px;
   padding:11px 18px;border:0;border-radius:999px;
-  background:#0f294d;color:#fff;
-  font-size:13px;font-weight:600;font-family:inherit;
+  background:#0f294d;color:#fff;font-size:13px;font-weight:600;font-family:inherit;
   cursor:pointer;box-shadow:0 8px 22px rgba(15,41,77,.28);
   transition:transform .18s ease, box-shadow .18s ease;
 }
 .sbg-edit-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,41,77,.34)}
 
-/* 编辑面板 */
-.sbg-editor{
-  position:fixed;inset:0;z-index:70;
-  display:flex;align-items:center;justify-content:center;
-  padding:24px;
-  background:rgba(12,26,46,.55);
-}
+.sbg-editor{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(12,26,46,.55)}
 .sbg-editor[hidden]{display:none}
-/* 编辑面板在组件外面，需要单独补 box-sizing，否则输入框会撑出边界 */
 .sbg-editor *,.sbg-editor *::before,.sbg-editor *::after{box-sizing:border-box}
-.sbg-editor__box{
-  width:min(760px,100%);height:min(820px,90vh);
-  display:flex;flex-direction:column;
-  background:#fff;border-radius:16px;overflow:hidden;
-  box-shadow:0 24px 60px rgba(9,22,40,.35);
-}
-.sbg-editor__bar{
-  display:flex;align-items:center;gap:12px;
-  padding:14px 18px;border-bottom:1px solid #e8eef6;
-}
+.sbg-editor__box{width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(9,22,40,.35)}
+.sbg-editor__bar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #e8eef6}
 .sbg-editor__bar strong{font-size:14px;color:#0f294d;white-space:nowrap}
 .sbg-editor__hint{font-size:12px;color:#7c8ea8;flex:1;line-height:1.4}
-.sbg-editor__saved{
-  font-size:12px;font-weight:600;color:#2e9e5b;white-space:nowrap;
-  opacity:0;transition:opacity .2s ease;
-}
+.sbg-editor__saved{font-size:12px;font-weight:600;color:#2e9e5b;white-space:nowrap;opacity:0;transition:opacity .2s ease}
 .sbg-editor__saved.on{opacity:1}
 .sbg-editor__saved.bad{color:#c62828}
-.sbg-clearall{
-  border:1px solid #e8d5d5;border-radius:8px;background:#fff;color:#b23b3b;
-  font-size:12px;font-weight:600;font-family:inherit;line-height:1;
-  padding:7px 11px;cursor:pointer;white-space:nowrap;
-}
+.sbg-clearall{border:1px solid #e8d5d5;border-radius:8px;background:#fff;color:#b23b3b;font-size:12px;font-weight:600;font-family:inherit;line-height:1;padding:7px 11px;cursor:pointer;white-space:nowrap}
 .sbg-clearall:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
-.sbg-editor__close{
-  border:0;background:#f1f5fa;color:#5b7291;
-  width:30px;height:30px;border-radius:8px;cursor:pointer;
-  font-size:15px;line-height:1;font-family:inherit;
-}
+.sbg-editor__close{border:0;background:#f1f5fa;color:#5b7291;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;font-family:inherit}
 .sbg-editor__close:hover{background:#e6edf7;color:#0f294d}
+.sbg-editor__scroll{flex:1;overflow:auto;padding:16px 18px 8px;background:#fbfcfe}
 
-.sbg-editor__scroll{flex:1;overflow:auto;padding:16px 18px 4px;background:#fbfcfe}
-
-/* 表单 */
 .sbg-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
-/* 清空后留下的提示文字用很浅的灰 */
-.sbg-field input::placeholder,.sbg-field textarea::placeholder{color:#c6d0de;opacity:1}
-
-.sbg-field > span{
-  font-size:11px;font-weight:700;letter-spacing:.4px;
-  text-transform:uppercase;color:#7c8ea8;
+.sbg-field > span{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#7c8ea8}
+.sbg-field input{
+  width:100%;border:1px solid #dde6f2;border-radius:9px;padding:9px 11px;
+  font:13px/1.5 inherit;color:#1d3557;background:#fff;outline:none;
 }
-.sbg-field input,.sbg-field textarea{
-  width:100%;border:1px solid #dde6f2;border-radius:9px;
-  padding:9px 11px;
-  font:13px/1.5 inherit;color:#1d3557;background:#fff;
-  outline:none;resize:vertical;
-}
-/* 颜色：左边色块可点选，右边直接填色号 A12132 */
-.sbg-color{display:flex;gap:6px;align-items:center}
-.sbg-color input[type="color"]{
-  width:38px;height:38px;flex:none;
-  padding:3px;border:1px solid #dde6f2;border-radius:9px;
-  background:#fff;cursor:pointer;
-}
-.sbg-color input[type="color"]:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
-.sbg-color .sbg-hex{
-  flex:1;min-width:0;width:auto;
-  border:1px solid #dde6f2;border-radius:9px;padding:9px 10px;
-  font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  letter-spacing:.6px;text-transform:uppercase;
-  color:#1d3557;background:#fff;outline:none;
-}
-.sbg-color .sbg-hex::placeholder{letter-spacing:0;text-transform:none;color:#a9b8cc}
-.sbg-color .sbg-hex:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-field input:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-field input[type="color"]{height:34px;padding:2px 3px;cursor:pointer}
+.sbg-colors{display:flex;gap:12px}
+.sbg-colors .sbg-field{flex:1;min-width:0}
+.sbg-color2{display:flex;gap:6px;align-items:center}
+.sbg-color2 input[type="color"]{width:42px;height:34px;padding:2px 3px;border:1px solid #dde6f2;border-radius:9px;cursor:pointer;flex:none}
+.sbg-color2 input[type="text"]{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase}
 .sbg-hint{font-size:11px;color:#9aabc1;margin-top:2px}
-.sbg-field input:focus,.sbg-field textarea:focus{
-  border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12);
-}
-.sbg-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.sbg-row--4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.sbg-row > *{min-width:0}
-.sbg-color{min-width:0}
-@media (max-width:900px){.sbg-row--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.sbg-row .sbg-field{margin-bottom:0}
-.sbg-field select{
-  width:100%;border:1px solid #dde6f2;border-radius:9px;
-  padding:9px 11px;font:13px/1.5 inherit;color:#1d3557;background:#fff;
-  outline:none;cursor:pointer;
-}
-.sbg-field select:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#31465f;margin:0 0 14px}
+.sbg-check input{width:16px;height:16px;margin:0}
 
-/* 每张卡片里的图片列表 */
-.sbg-imgs{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-.sbg-imgitem{display:grid;grid-template-columns:1fr 54px 26px 26px 26px;gap:6px;align-items:center}
-.sbg-imgitem input{
-  width:100%;border:1px solid #dde6f2;border-radius:8px;
-  padding:7px 9px;font:12px/1.4 inherit;color:#1d3557;background:#fff;outline:none;
-}
-.sbg-imgitem input:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
-.sbg-thumb{
-  width:54px;height:40px;border-radius:7px;border:1px dashed #d5e0ee;
-  background:#f2f7fd;overflow:hidden;
-  display:flex;align-items:center;justify-content:center;
-  font-size:9px;color:#9fb2c9;
-}
-.sbg-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.sbg-imgitem button{
-  width:26px;height:26px;padding:0;
-  border:1px solid #e0e8f2;border-radius:6px;background:#fff;
-  color:#5b7291;font-size:12px;line-height:1;cursor:pointer;font-family:inherit;
-}
-.sbg-imgitem button:hover{background:#f4f8fd}
-.sbg-imgitem button:disabled{opacity:.35;cursor:default}
-.sbg-imgitem button.danger:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
+/* 分组标题 */
+.sbg-group{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:12px;font-weight:700;color:#0f294d}
+.sbg-group:first-child{margin-top:2px}
+.sbg-group::after{content:"";flex:1;height:1px;background:#e8eef6}
 
-.sbg-addimg{
-  width:100%;padding:8px;border:1px dashed #c7d8ec;border-radius:9px;
-  background:#fff;color:#287dfa;font-size:12px;font-weight:700;
-  cursor:pointer;font-family:inherit;
-}
-.sbg-addimg:hover{background:#f5f9ff;border-color:#9dc0ea}
+/* 单张图片的编辑卡 */
+.sbg-item{border:1px solid #e3ebf6;border-radius:12px;background:#fff;margin:0 0 10px}
+.sbg-item__bar{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;background:#f5f9fe;border-bottom:1px solid #eef3fa;border-radius:12px 12px 0 0}
+.sbg-item__no{font-size:11px;font-weight:700;color:#5b7291;letter-spacing:.3px}
+.sbg-item__bar .spacer{flex:1}
+.sbg-mini{width:24px;height:24px;padding:0;border:1px solid #dde6f2;background:#fff;color:#5b7291;border-radius:6px;font-size:12px;line-height:1;cursor:pointer;font-family:inherit}
+.sbg-mini:hover{background:#eef4fd;color:#0f294d}
+.sbg-mini.danger:hover{background:#fdecec;border-color:#f3c4c4;color:#c62828}
+.sbg-item__body{padding:10px 10px 0}
+.sbg-row{display:flex;gap:8px;flex-wrap:wrap}
+.sbg-row .sbg-field{flex:1 1 210px;min-width:0}
+.sbg-item .sbg-field{margin-bottom:8px}
+.sbg-item .sbg-field input{padding:7px 9px;font-size:12.5px}
 
-/* 文字区底色：色块 + 清除 */
-.sbg-bgrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-bottom:12px}
-.sbg-bgrow .sbg-field{margin-bottom:0}
-.sbg-clearbg{
-  height:38px;padding:0 14px;border:1px solid #d9e3f0;border-radius:9px;
-  background:#fff;color:#5b7291;font-size:12px;font-weight:600;
-  cursor:pointer;font-family:inherit;
-}
-.sbg-clearbg:hover{background:#f5f9ff;border-color:#c3d6ee}
+.sbg-add{width:100%;padding:9px;border:1px dashed #c8d8ec;border-radius:9px;background:#fbfdff;color:#3c6ea8;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;margin:0 0 4px}
+.sbg-add:hover{background:#f2f8ff;border-color:#a9c6e6}
 
-/* 单张卡片：带一条浅蓝色标题栏 + 阴影，卡片之间一眼能分开 */
-.sbg-carditem{
-  border:1px solid #cfdff1;border-radius:12px;
-  background:#fff;margin-bottom:18px;overflow:hidden;
-  box-shadow:0 1px 5px rgba(15,41,77,.08);
-  padding:0 14px 2px;
-}
-.sbg-carditem__head{
-  display:flex;align-items:center;justify-content:space-between;
-  margin:0 -14px 12px;padding:9px 14px;
-  background:#eaf2fc;border-bottom:1px solid #d7e5f5;
-}
-.sbg-carditem__head b{font-size:13px;color:#0f294d;letter-spacing:.2px}
-.sbg-carditem__head .tools{display:flex;gap:6px}
-.tools button{
-  border:1px solid #e0e8f2;background:#fff;border-radius:7px;
-  padding:3px 8px;font-size:12px;color:#5b7291;
-  cursor:pointer;font-family:inherit;
-}
-.tools button:hover{background:#f4f8fd}
-.tools button:disabled{opacity:.35;cursor:default}
-.tools button.danger:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
+.sbg-batch{margin:12px 0 0}
+.sbg-batch summary{font-size:11.5px;font-weight:700;color:#7c8ea8;cursor:pointer;letter-spacing:.3px}
+.sbg-batch__body{padding:10px 0 0}
+.sbg-batch textarea{width:100%;border:1px solid #dde6f2;border-radius:9px;padding:8px 10px;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#1d3557;background:#fff;resize:vertical;outline:none}
+.sbg-batch textarea:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-batch__body .sbg-hint{margin:6px 0 8px}
 
-.sbg-add{
-  width:100%;padding:11px;margin-bottom:14px;
-  border:1px dashed #c7d8ec;border-radius:11px;background:#fff;
-  color:#287dfa;font-size:13px;font-weight:700;
-  cursor:pointer;font-family:inherit;
-}
-.sbg-add:hover{background:#f5f9ff;border-color:#9dc0ea}
-
-.sbg-editor__actions{
-  display:flex;gap:10px;align-items:center;
-  padding:12px 18px;border-top:1px solid #e8eef6;background:#fff;
-}
-.sbg-editor__actions button{
-  padding:9px 18px;border-radius:9px;border:1px solid #d9e3f0;
-  background:#fff;color:#31465f;font-size:13px;font-weight:600;
-  font-family:inherit;cursor:pointer;
-}
+.sbg-editor__actions{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid #e8eef6;background:#fff}
+.sbg-editor__actions button{padding:9px 18px;border-radius:9px;border:1px solid #d9e3f0;background:#fff;color:#31465f;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
 .sbg-editor__actions button:hover{background:#f5f9ff;border-color:#c3d6ee}
 .sbg-editor__actions button.primary{background:#287dfa;border-color:#287dfa;color:#fff}
 .sbg-editor__actions button.primary:hover{background:#1a6fe0;border-color:#1a6fe0}
 .sbg-editor__actions .spacer{flex:1}
 
-/* 轻提示 */
-.sbg-toast{
-  position:fixed;left:50%;bottom:36px;transform:translate(-50%,12px);
-  z-index:80;padding:10px 20px;border-radius:10px;
-  background:#0f294d;color:#fff;font-size:13px;font-weight:600;
-  opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;
-}
+.sbg-toast{position:fixed;left:50%;bottom:36px;transform:translate(-50%,12px);z-index:80;padding:10px 20px;border-radius:10px;background:#0f294d;color:#fff;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease}
 .sbg-toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 
 <body>
 
-<!-- 组件本体 -->
-<section class="sbg" id="sbgSection">
-  <div class="sbg__head" id="sbgHead">
-    <h2 class="sbg__title" id="sbgTitle">Plan Your Sabah Getaway</h2>
-    <p class="sbg__sub" id="sbgSub"></p>
-  </div>
-  <div class="sbg__grid" id="sbgGrid"></div>
-</section>
+<div class="il-stage">
+  <section id="ilSection"></section>
+</div>
 
-<!-- 编辑按钮 + 面板 -->
-<button class="sbg-edit-btn" id="sbgEditBtn" type="button">✎ 编辑内容</button>
+<button class="sbg-edit-btn" id="ilEditBtn" type="button">✎ 编辑内容</button>
 
-<div class="sbg-editor" id="sbgEditor" hidden>
+<div class="sbg-editor" id="ilEditor" hidden>
   <div class="sbg-editor__box">
     <div class="sbg-editor__bar">
-      <strong>内容编辑</strong>
-      <span class="sbg-editor__hint">改动会自动保存，刷新、关掉都不会丢</span>
-      <span class="sbg-editor__saved" id="sbgSaved"></span>
-      <button class="sbg-clearall" id="sbgClearAll" type="button">✕ 清空全部内容</button>
-      <button class="sbg-editor__close" id="sbgClose" type="button">✕</button>
+      <strong>图片滑动</strong>
+      <span class="sbg-editor__hint">改动会自动保存，刷新不会丢</span>
+      <span class="sbg-editor__saved" id="ilSaved"></span>
+      <button class="sbg-clearall" id="ilClearAll" type="button">✕ 清空全部内容</button>
+      <button class="sbg-editor__close" id="ilCloseEd" type="button">✕</button>
     </div>
-    <div class="sbg-editor__scroll" id="sbgForm"></div>
+    <div class="sbg-editor__scroll" id="ilForm"></div>
     <div class="sbg-editor__actions">
-      <button class="primary" id="sbgApply" type="button">保存并预览</button>
-      <button id="sbgCopy" type="button">复制静态 HTML</button>
+      <button class="primary" id="ilApply" type="button">保存并预览</button>
+      <button id="ilCopy" type="button">复制静态 HTML</button>
+      <button id="ilJson" type="button">复制图片 JSON</button>
       <span class="spacer"></span>
-      <button id="sbgReset" type="button">恢复默认</button>
+      <button id="ilReset" type="button">恢复默认</button>
     </div>
   </div>
 </div>
 
-<div class="sbg-toast" id="sbgToast"></div>
+<div class="sbg-toast" id="ilToast"></div>
 
 <script>
 /* ============================================================
-   1. 内容数据 —— 代码改法：只改这一块
+   1. 内容数据
    ------------------------------------------------------------
-   tag      : 卡片左上角的小标签（留空则隐藏）
-   title    : 卡片标题
-   text     : 卡片描述
-   images   : 图片地址数组，多于一张自动轮播（圆点/滑动）
-   bg       : 单卡文字区背景色（一般不用，全局 bodyBg 会覆盖它）
-   link     : 点卡片跳转的链接（留空则整张卡片不可点击）
-   linkText : 底部链接文案（留空则不显示）
-   align    : 卡片文字对齐 left / center
+   与投放后台 photos-text 的 imageItemsInfo 一一对应：
+   items[] 每项
+     pcImg  : PC 图地址（1160 宽）
+     mbImg  : 手机图地址（750 宽，留空 = 手机也用 PC 图）
+     href   : 这张图的 PC 跳转链接
+     mbHref : 这张图的手机跳转链接（留空 = 用 PC 链接）
+     alt    : 图片替代文字
+   整个组件支持自动轮播、无限循环、箭头/圆点/手机滑动。
    ============================================================ */
-const DEFAULT_SECTION = {
-  title: "Plan Your Sabah Getaway",
-  subtitle: "Four bases, four different Sabahs. Pick one — or string them together for a longer trip.",
-  headingColor: "#0f294d",
+const DEFAULT_DATA = {
+  title: "",
+  sub: "",
+  titleColor: "#0f294d",
   subColor: "#4a5f7d",
-  cardTitleColor: "#0f294d",
-  textColor: "#4a5f7d",
-  tagColor: "#1a6fe0",
-  tagBgColor: "#eaf2ff",
-  bodyBg: "",
-  align: "left",
-  cards: [
-    {
-      tag: "City & Islands",
-      title: "Kota Kinabalu",
-      text: "The capital and the easiest way in. Sunset at Tanjung Aru, island hopping in Tunku Abdul Rahman Marine Park, and seafood along the waterfront.",
-      images: [],
-      bg: "",
-      link: "",
-      linkText: "Explore hotels"
-    },
-    {
-      tag: "Diving",
-      title: "Semporna",
-      text: "The jump-off point for Sipadan and Mabul. Turquoise water, world-class dive sites and stilt villages built straight over the reef.",
-      images: [],
-      bg: "",
-      link: "",
-      linkText: "Explore hotels"
-    },
-    {
-      tag: "Wildlife",
-      title: "Sandakan",
-      text: "Sabah's wild east. Meet orphaned orangutans at Sepilok, cruise the Kinabatangan for proboscis monkeys, and catch the turtle islands at dusk.",
-      images: [],
-      bg: "",
-      link: "",
-      linkText: "Explore hotels"
-    },
-    {
-      tag: "Highlands",
-      title: "Kundasang",
-      text: "Cool air and mountain views under Mount Kinabalu. Vegetable farms, grazing dairy cows and sunrises that break above a sea of clouds.",
-      images: [],
-      bg: "",
-      link: "",
-      linkText: "Explore hotels"
-    }
+  wrapBg: "",                  /* 外层底色；留空 = 透明（保持原样） */
+  autoplay: true,
+  interval: "4",
+  newTab: true,
+  items: [
+    { pcImg: "", mbImg: "", href: "", mbHref: "", alt: "" }
   ]
 };
 
-/* ============================================================
-   2. 渲染（一般不用改）
-   ============================================================ */
-/* 内容自动存在本机浏览器里：改一个字就存一次，刷新、关掉都不会丢 */
-const STORE_KEY = "sbg_section_v2";
-const LEGACY_KEY = "sbg_section_v1";
-
-/* 兼容旧数据：原来的单图 img 自动转成 images 数组 */
-function normalize(data){
-  const out = clone(data);
-  if (typeof out.bodyBg !== "string") out.bodyBg = "";
-  out.cards = (out.cards || []).map((c) => {
-    const card = Object.assign(
-      { tag: "", title: "", text: "", images: [], bg: "", link: "", linkText: "" },
-      c
-    );
-    if (!Array.isArray(card.images)) {
-      card.images = String(card.img || "").trim() ? [String(card.img)] : [];
-    }
-    delete card.img;
-    return card;
-  });
-  if (out.align !== "center") out.align = "left";
-  return out;
-}
-
-function readStore(key){
-  try{
-    const raw = localStorage.getItem(key);
-    if(!raw) return null;
-    const o = JSON.parse(raw);
-    const data = (o && o.data) ? o.data : o;   // 兼容旧格式
-    return (data && Array.isArray(data.cards)) ? normalize(data) : null;
-  }catch(e){ return null; }
-}
-function loadSaved(){
-  return readStore(STORE_KEY) || readStore(LEGACY_KEY);
-}
-function showSavedTime(ok){
-  const el = $("sbgSaved");
-  if(!el) return;
-  const d = new Date();
-  el.textContent = ok
-    ? "已保存 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
-    : "浏览器没允许保存";
-  el.classList.toggle("bad", !ok);
-  el.classList.add("on");
-}
-function saveData(obj){
-  let ok = false;
-  try{
-    localStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), data: obj }));
-    ok = true;
-  }catch(e){}
-  showSavedTime(ok);
-}
-function clearLocal(){
-  try{
-    localStorage.removeItem(STORE_KEY);
-    localStorage.removeItem(LEGACY_KEY);
-  }catch(e){}
-}
-let saveTimer = null;
-function queueSave(){
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { if (DRAFT) saveData(DRAFT); }, 400);
-}
-
-let SECTION = loadSaved() || clone(DEFAULT_SECTION);
-let DRAFT = null;
+const STORE_KEY = "img_link_v2";
+const OLD_KEY = "img_link_v1";
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function $(id){ return document.getElementById(id); }
-
 function esc(v){
   return String(v == null ? "" : v).replace(/[&<>"']/g, (m) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]
   ));
 }
+function str(v){ return String(v == null ? "" : v).trim(); }
+function newId(){ return "il_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-/* 判断颜色深浅：文字区填了底色时，自动把字变白或变深 */
-function isDarkColor(color){
-  const c = String(color || "").trim();
-  let r = 255, g = 255, b = 255;
-  if (/^#([0-9a-f]{3})$/i.test(c)){
-    r = parseInt(c[1] + c[1], 16);
-    g = parseInt(c[2] + c[2], 16);
-    b = parseInt(c[3] + c[3], 16);
-  } else if (/^#([0-9a-f]{6})$/i.test(c)){
-    r = parseInt(c.slice(1, 3), 16);
-    g = parseInt(c.slice(3, 5), 16);
-    b = parseInt(c.slice(5, 7), 16);
-  } else {
-    return false;
-  }
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55;
+function normalizeItem(it){
+  it = it || {};
+  return {
+    id: str(it.id) || newId(),
+    pcImg: str(it.pcImg),
+    mbImg: str(it.mbImg),
+    href: str(it.href),
+    mbHref: str(it.mbHref),
+    alt: str(it.alt)
+  };
 }
 
-function cardHTML(c, bodyBg){
-  const imgs = (c.images || []).map((u) => String(u || "").trim()).filter(Boolean);
+function normalize(d){
+  const o = Object.assign(clone(DEFAULT_DATA), d || {});
+  ["title","sub"].forEach((k) => { o[k] = str(o[k]); });
+  /* 颜色只收 #rrggbb，填错就回到默认 */
+  ["titleColor","subColor"].forEach((k) => {
+    const v = str(o[k]);
+    o[k] = /^#[0-9a-f]{6}$/i.test(v) ? v : DEFAULT_DATA[k];
+  });
+  /* 外层底色允许留空（透明），填了必须是 #rrggbb */
+  {
+    const v = str(o.wrapBg);
+    o.wrapBg = /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : "";
+  }
+  o.autoplay = !!o.autoplay;
+  o.newTab = !!o.newTab;
+  o.interval = str(o.interval) || DEFAULT_DATA.interval;
+  const list = Array.isArray(o.items) && o.items.length ? o.items : [{}];
+  o.items = list.slice(0, 12).map(normalizeItem);
+  return o;
+}
 
-  const media = imgs.length
-    ? imgs.map((u, i) =>
-        `<img class="sbg-card__slide${i === 0 ? " is-active" : ""}" src="${esc(u)}" alt="${esc(c.title)}">`
-      ).join("")
-    : `<div class="sbg-card__ph">Image</div>`;
+function loadSaved(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw){
+      const o = JSON.parse(raw);
+      return normalize(o && o.data ? o.data : o);
+    }
+    /* 老版本只有单图单链接，迁过来当第一张 */
+    const old = localStorage.getItem(OLD_KEY);
+    if (old){
+      const o = JSON.parse(old);
+      const d = (o && o.data) ? o.data : o;
+      return normalize({
+        title: d.title, sub: d.sub,
+        titleColor: d.titleColor, subColor: d.subColor,
+        newTab: d.newTab,
+        items: [{ pcImg: d.pcImg, mbImg: d.mbImg, href: d.href, alt: d.alt }]
+      });
+    }
+  }catch(e){}
+  return clone(DEFAULT_DATA);
+}
 
-  const dots = imgs.length > 1
-    ? `<div class="sbg-card__dots">` + imgs.map((_, i) =>
-        `<button class="sbg-card__dot${i === 0 ? " is-active" : ""}" type="button" aria-label="第 ${i + 1} 张"></button>`
+function saveData(d){
+  let ok = false;
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), data: d })); ok = true; }catch(e){}
+  const el = $("ilSaved");
+  if (el){
+    const now = new Date();
+    el.textContent = ok ? "已保存 " + String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0") : "浏览器没允许保存";
+    el.classList.toggle("bad", !ok);
+    el.classList.add("on");
+  }
+}
+
+let DATA = loadSaved();
+let CURRENT_SLIDER = null;
+
+/* ============================================================
+   2. 渲染组件
+   ============================================================ */
+function placeholder(){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="600"><rect width="1160" height="600" fill="#e6edf7"/><text x="50%" y="50%" fill="#8ea3bd" font-family="Arial" font-size="26" text-anchor="middle" dominant-baseline="middle">1160 × 600 图片</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+const ARROW_PREV = `<button type="button" class="il__nav il__nav--prev" aria-label="上一张"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
+const ARROW_NEXT = `<button type="button" class="il__nav il__nav--next" aria-label="下一张"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>`;
+
+/* 一张图：PC/手机各一张 <img>，靠 CSS 切换，比 <picture> 更扛后台标签清洗。
+   链接放 data-pc / data-mb，脚本按屏幕宽度决定 href。 */
+function slideHTML(it, d, isClone){
+  const pc = it.pcImg || placeholder();
+  const mb = it.mbImg || "";
+  const href = it.href || "";
+  const mbHref = it.mbHref || href;
+  const imgs = `<img class="il__pc" src="${esc(pc)}" alt="${esc(it.alt)}">` +
+               (mb ? `<img class="il__mb" src="${esc(mb)}" alt="${esc(it.alt)}">` : "");
+  const cls = "il__slide" + (mb ? " il__slide--split" : "");
+  if (isClone){
+    /* 首尾克隆只用来看，不进 Tab 顺序、不可点 */
+    return `<div class="${cls}" data-clone aria-hidden="true">${imgs}</div>`;
+  }
+  const hasLink = !!(href || mbHref);
+  const attrs = ` data-pc="${esc(href)}" data-mb="${esc(mbHref)}"` +
+    (hasLink ? ` href="${esc(href || mbHref)}"` + (d.newTab ? ` target="_blank" rel="noopener"` : "") : "");
+  return `<a class="${cls}"${attrs}>${imgs}</a>`;
+}
+
+function sectionHTML(d){
+  const n = d.items.length;
+  const loop = n > 1;
+  const head = (d.title || d.sub)
+    ? `<div class="il__head">` +
+      (d.title ? `<h3 class="il__title" style="color:${d.titleColor}">${esc(d.title)}</h3>` : "") +
+      (d.sub ? `<p class="il__sub" style="color:${d.subColor}">${esc(d.sub)}</p>` : "") +
+      `</div>`
+    : "";
+
+  let inner = d.items.map((it) => slideHTML(it, d, false)).join("");
+  if (loop){
+    /* 首尾各克隆一张，滑到最后一张再往前是真正的第一张，做到无限循环 */
+    inner = slideHTML(d.items[n - 1], d, true) + inner + slideHTML(d.items[0], d, true);
+  }
+
+  const secs = Math.min(20, Math.max(1, parseFloat(d.interval) || 4));
+  const nav = loop ? ARROW_PREV + ARROW_NEXT : "";
+  const dots = loop
+    ? `<div class="il__dots">` + d.items.map((_, i) =>
+        `<button type="button" class="il__dot${i === 0 ? " is-active" : ""}" aria-label="第 ${i + 1} 张"></button>`
       ).join("") + `</div>`
     : "";
 
-  /* 文字区底色：全局设置优先（全部卡片统一），单卡值仅作兼容；
-     填了就上色，并按深浅自动切换文字颜色 */
-  const bg = String(bodyBg || c.bg || "").trim();
-  const onDark = bg ? isDarkColor(bg) : false;
-  const styleAttr = bg
-    ? ` style="--sbg-body:${esc(bg)};` +
-      /* 边框色直接写成内联声明（而不是只靠 CSS 变量）：
-         投放后台的全局样式常常给 a / 卡片加白色描边，只有内联声明才压得住 */
-      `border:2px solid ${esc(bg)} !important;` +
-      `--sbg-cardline:${esc(bg)};` +
-      `--sbg-cardline-hover:${esc(bg)};` +
-      /* 只有底色很深时才自动翻成白字；浅色底（比如黄色）不覆盖，
-         让「卡片标题色 / 描述文字色」这些全局设置说了算 */
-      (onDark ? `--sbg-cardtitle:#ffffff;--sbg-text:rgba(255,255,255,.92);--sbg-brand:#ffffff;` : "") +
-      `"`
-    : "";
+  const startAt = loop ? ` style="transform:translateX(-100%)"` : "";
 
-  /* 没填链接（或只填了 #）时，卡片不做成 <a>，也不显示悬停/箭头 */
-  const link = String(c.link || "").trim();
-  const hasLink = link !== "" && link !== "#";
-  const linkTxt = String(c.linkText || "").trim();
-  const tag = hasLink ? "a" : "div";
-  const attrs = hasLink ? ` href="${esc(link)}"` : "";
-  const cls = "sbg-card" + (hasLink ? "" : " sbg-card--static");
+  const wrapBg = str(d.wrapBg);
+  const wrapOpen = wrapBg
+    ? `<div class="il-wrap il-wrap--bg" style="background:${esc(wrapBg)}">`
+    : `<div class="il-wrap">`;
 
-  return `<${tag} class="${cls}"${attrs}${styleAttr}>
-      <div class="sbg-card__media" data-count="${imgs.length}">${media}${dots}</div>
-      <div class="sbg-card__body">
-        ${(c.tag || "").trim() ? `<span class="sbg-card__tag">${esc(c.tag)}</span>` : ""}
-        ${(c.title || "").trim() ? `<h3 class="sbg-card__title">${esc(c.title)}</h3>` : ""}
-        <p class="sbg-card__text">${esc(c.text)}</p>
-        ${linkTxt ? (hasLink
-          ? `<span class="sbg-card__link">${esc(linkTxt)}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12h13M13 6l6 6-6 6"/>
-              </svg></span>`
-          : `<span class="sbg-card__link sbg-card__link--off">${esc(linkTxt)}</span>`) : ""}
+  return `${wrapOpen}<div class="il">
+      ${head}
+      <div class="il__slider" data-autoplay="${d.autoplay ? 1 : 0}" data-interval="${secs}">
+        <div class="il__viewport">
+          <div class="il__track"${startAt}>${inner}</div>
+        </div>
+        ${nav}
+        ${dots}
       </div>
-    </${tag}>`;
+    </div></div>`;
 }
 
-/* 单卡轮播：点击圆点 / 手机左右滑。导出时这个函数会被一起复制出去 */
-function sbgCarouselInit(media){
-  const slides = Array.from(media.querySelectorAll(".sbg-card__slide"));
-  const dots = Array.from(media.querySelectorAll(".sbg-card__dot"));
-  if (slides.length <= 1) return;
+/* ============================================================
+   3. 轮播脚本（导出时整个函数会被一起复制出去）
+   ============================================================ */
+function ilSliderInit(root){
+  var vp = root.querySelector(".il__viewport");
+  var track = root.querySelector(".il__track");
+  if (!vp || !track) return;
+  root.__ilTrack = track;   /* 记一下，DOM 被换掉时可以判断要不要重新初始化 */
 
-  let index = 0;
-  let timer = null;
-  const INTERVAL = 4500;          // 自动轮播间隔：4.5 秒
+  var slides = Array.prototype.slice.call(track.children);
+  var reals = slides.filter(function(s){ return !s.hasAttribute("data-clone"); });
+  var n = reals.length;
+  var looping = n > 1;
+  var index = looping ? 1 : 0;
 
-  function go(i){
-    index = (i + slides.length) % slides.length;
-    slides.forEach((s, k) => s.classList.toggle("is-active", k === index));
-    dots.forEach((d, k) => d.classList.toggle("is-active", k === index));
+  var dots = Array.prototype.slice.call(root.querySelectorAll(".il__dot"));
+  var prevBtn = root.querySelector(".il__nav--prev");
+  var nextBtn = root.querySelector(".il__nav--next");
+
+  /* 只有明确写了 0 才不自动播；属性被后台清洗掉时也按「自动播」处理 */
+  var auto = root.getAttribute("data-autoplay") !== "0" && n > 1;
+  var every = Math.max(1000, (parseFloat(root.getAttribute("data-interval")) || 4) * 1000);
+
+  /* —— 一张图配 PC / 手机两个链接，按屏幕宽度取一个 —— */
+  var mq = window.matchMedia("(max-width:1023px)");
+  var host = (root.parentNode && root.parentNode.classList && root.parentNode.classList.contains("il"))
+    ? root.parentNode : root;
+
+  function applyHref(){
+    reals.forEach(function(a){
+      var pc = a.getAttribute("data-pc") || "";
+      var mb = a.getAttribute("data-mb") || pc;
+      var href = mq.matches ? mb : pc;
+      if (href) a.setAttribute("href", href);
+      else a.removeAttribute("href");
+    });
   }
+
+  /* 底板宽度跟着图片的真实像素宽度走，最多 1160，不把窄图拉满 */
+  function syncWidth(){
+    var isMb = mq.matches;
+    var best = 0;
+    reals.forEach(function(s){
+      var img = isMb ? (s.querySelector(".il__mb") || s.querySelector(".il__pc")) : s.querySelector(".il__pc");
+      if (img && img.naturalWidth) best = Math.max(best, img.naturalWidth);
+    });
+    if (!best){ host.style.maxWidth = ""; return; }
+    host.style.maxWidth = (Math.min(best, 1160) + (isMb ? 24 : 0)) + "px";
+  }
+
+  /* 图片尺寸一律不干预：宽度 100%，高度按图片自己的比例走（CSS 里就这一条）。
+     这里只负责容器宽度、断点和高度同步，不往图片上写任何尺寸。 */
+  function relayout(){ syncWidth(); syncHeight(); }
+  function onBreak(){ applyHref(); relayout(); }
+
+  applyHref();
+  relayout();
+  if (mq.addEventListener) mq.addEventListener("change", onBreak);
+  else if (mq.addListener) mq.addListener(onBreak);
+
+  /* —— 位置与高度 —— */
+  function realIndex(i){
+    if (!looping) return i;
+    return ((i - 1) % n + n) % n;
+  }
+  function setPos(i, animate){
+    index = i;
+    if (!animate) track.classList.add("is-jump");
+    track.style.transform = "translateX(" + (-index * 100) + "%)";
+    if (!animate){
+      void track.offsetHeight;   /* 强制回流，让这次跳位立刻生效 */
+      track.classList.remove("is-jump");
+    }
+    var cur = realIndex(index);
+    dots.forEach(function(d, k){ d.classList.toggle("is-active", k === cur); });
+  }
+  /* 高度看 index 指向的那张真实图，不看几何位置。
+     手机上动画可能比定时器慢，按「画面正中是哪张」去量会量到还在滑走的上一张，
+     高度一旦定高就不会再改，于是留下一条永远的白底。 */
+  function syncHeight(){
+    if (!looping){ vp.style.height = ""; return; }
+    var pos = index;
+    if (pos === 0) pos = n;                       /* 首克隆 = 最后一张 */
+    else if (pos >= slides.length - 1) pos = 1;   /* 尾克隆 = 第一张 */
+    var s = slides[pos];
+    var h = s ? s.offsetHeight : 0;
+    if (h && Math.abs(vp.offsetHeight - h) > 1) vp.style.height = h + "px";
+  }
+  /* 滑到首尾克隆上以后要无动画跳回真正的那一张。
+     不能只靠 transitionend：页面当时不可见、被框架禁用过渡、或者动画还没跑完，
+     这个事件就不会来，轮播会永远卡在第一张。所以再挂一个定时兜底。 */
+  var normTimer = null, settleTimer = null, animUntil = 0;
+  function normalizeEdge(){
+    if (!looping) return;
+    if (index === 0) setPos(n, false);
+    else if (index >= slides.length - 1) setPos(1, false);
+  }
+  function slideH(i){
+    var s = slides[i];
+    return s ? s.offsetHeight : 0;
+  }
+  function go(i){
+    /* 两张图高度不一样时，切换过程中外框不能先按新图撑开，
+       否则旧图下面会露出一条浅色底（用户看到的「闪一下白」）。
+       做法：先把外框定在两张里较矮的高度，谁也露不出来；等滑到位再变到新图的高度。 */
+    var from = slideH(index);
+    setPos(i, true);
+    var to = slideH(index);
+    var minH = Math.min(from, to);
+    if (looping && minH){
+      vp.classList.add("is-jump");
+      vp.style.height = minH + "px";
+      void vp.offsetHeight;
+      vp.classList.remove("is-jump");
+    }
+    animUntil = Date.now() + 520;
+    clearTimeout(normTimer);
+    clearTimeout(settleTimer);
+    normTimer = setTimeout(function(){ normalizeEdge(); syncHeight(); }, 560);
+    settleTimer = setTimeout(syncHeight, 980);   /* 慢机器上动画可能还没完，事后再校一次 */
+  }
+  /* 连点太快时可能还停在首尾克隆上，先无动画回到真正的那张再走 */
+  function next(){
+    if (!looping) return;
+    if (index >= slides.length - 1) setPos(n, false);
+    go(index + 1);
+  }
+  function prev(){
+    if (!looping) return;
+    if (index <= 0) setPos(1, false);
+    go(index - 1);
+  }
+
+  /* 临时的首尾克隆滑到位后，无动画跳回真正的那一张 */
+  track.addEventListener("transitionend", function(e){
+    if (e.target !== track || e.propertyName !== "transform") return;
+    normalizeEdge();
+  });
+
+  /* —— 自动轮播 —— */
+  var timer = null;
   function stop(){
-    if (timer) { clearInterval(timer); timer = null; }
+    if (timer){ clearInterval(timer); timer = null; }
   }
   function play(){
     stop();
-    timer = setInterval(() => go(index + 1), INTERVAL);
+    if (!auto) return;
+    timer = setInterval(function(){
+      if (!root.isConnected){ stop(); return; }   /* 组件被框架换掉了，别再空转 */
+      next();
+    }, every);
   }
 
-  dots.forEach((dot, i) => {
-    dot.addEventListener("click", (e) => {
+  /* 鼠标在图上「移动」时才暂停，移开继续。
+     不用 mouseenter：光标本来就压在图上时，元素一出现就会触发，
+     轮播会一进页面就停住，看起来像坏了。 */
+  var hoverPaused = false;
+  root.addEventListener("mousemove", function(){
+    if (!hoverPaused){ hoverPaused = true; stop(); }
+  });
+  root.addEventListener("mouseleave", function(){
+    if (hoverPaused){ hoverPaused = false; play(); }
+  });
+
+  /* 切到别的标签页时停掉；页面里组件被删掉后自己摘监听 */
+  function onVis(){
+    if (!root.isConnected){ document.removeEventListener("visibilitychange", onVis); return; }
+    if (document.hidden) stop(); else play();
+  }
+  document.addEventListener("visibilitychange", onVis);
+
+  /* 隐藏的 tab 里初始化时量不到尺寸（宽度为 0），也不能干跑。
+     这里盯着自己的尺寸：从 0 变成有宽度（切到这个 tab）时补量宽高、重新开始计时；
+     再次被藏起来就停掉。 */
+  var visObs = null;
+  if (window.ResizeObserver){
+    var wasVisible = null, lastW = -1;
+    visObs = new ResizeObserver(function(){
+      var w = root.getBoundingClientRect().width;
+      /* 宽度变了（页面布局变化、侧栏收起等）就按新宽度重算图片高度，保持原比例 */
+      if (w > 0 && Math.abs(w - lastW) > 1){
+        lastW = w;
+        relayout();
+      }
+      var vis = w > 0;
+      if (vis === wasVisible) return;
+      wasVisible = vis;
+      if (vis){
+        relayout();
+        if (!hoverPaused && !document.hidden) play();
+      } else {
+        stop();
+      }
+    });
+    visObs.observe(root);
+  }
+
+  if (prevBtn) prevBtn.addEventListener("click", function(e){ e.preventDefault(); stop(); prev(); play(); });
+  if (nextBtn) nextBtn.addEventListener("click", function(e){ e.preventDefault(); stop(); next(); play(); });
+
+  dots.forEach(function(dot, i){
+    dot.addEventListener("click", function(e){
       e.preventDefault();
-      e.stopPropagation();
-      go(i);
+      stop();
+      go(looping ? i + 1 : i);
       play();
     });
   });
 
-  /* 鼠标移上去暂停，移开继续 */
-  media.addEventListener("mouseenter", stop);
-  media.addEventListener("mouseleave", play);
-  document.addEventListener("visibilitychange", () => {
-    document.hidden ? stop() : play();
-  });
-
-  let startX = null;
-  media.addEventListener("touchstart", (e) => {
-    startX = e.touches[0].clientX;
+  /* —— 手机左右滑 —— */
+  var sx = null, sy = null, moved = false, swipeAt = 0;
+  vp.addEventListener("touchstart", function(e){
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    moved = false;
     stop();
   }, { passive: true });
-  media.addEventListener("touchend", (e) => {
-    if (startX === null) return;
-    const dx = e.changedTouches[0].clientX - startX;
-    if (Math.abs(dx) > 30) go(index + (dx < 0 ? 1 : -1));
-    startX = null;
+  vp.addEventListener("touchmove", function(e){
+    if (sx === null || !e.touches.length) return;
+    var dx = e.touches[0].clientX - sx;
+    var dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) moved = true;
+  }, { passive: true });
+  vp.addEventListener("touchend", function(e){
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)){
+      swipeAt = Date.now();
+      if (dx < 0) next(); else prev();
+    }
     play();
-  });
+  }, { passive: true });
+  /* 刚滑完手指离开时会补一次 click，拦掉，免得误跳链接 */
+  track.addEventListener("click", function(e){
+    if (moved && Date.now() - swipeAt < 400){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    moved = false;
+  }, true);
 
+  /* 常驻自愈：静止状态下定期校一次高度。
+     竖屏手机、慢机器、图片晚加载各种情况都可能导致某次量偏，
+     没有这一步那个偏差会一直留在页面上（就是那块白底）。 */
+  var healTimer = setInterval(function(){
+    if (!root.isConnected){ clearInterval(healTimer); return; }
+    if (document.hidden) return;
+    if (Date.now() < animUntil) return;   /* 正在滑动就先别动 */
+    syncHeight();
+  }, 700);
+
+  /* 图片的真实宽度/高度都要等加载完才知道，加载后重新量一次 */
+  function onImgLoad(){ relayout(); }
+  function onResize(){ relayout(); }
+  Array.prototype.forEach.call(root.querySelectorAll("img"), function(img){
+    if (!img.complete) img.addEventListener("load", onImgLoad);
+  });
+  window.addEventListener("resize", onResize);
+  setTimeout(relayout, 300);
+
+  /* 不能一直循环：只有「不是第一张的克隆」才允许停在克隆上 */
+  setPos(index, false);
+
+  root.__ilDestroy = function(){
+    stop();
+    clearInterval(healTimer);
+    clearTimeout(normTimer);
+    clearTimeout(settleTimer);
+    if (visObs) visObs.disconnect();
+    window.removeEventListener("resize", onResize);
+    if (mq.removeEventListener) mq.removeEventListener("change", onBreak);
+    else if (mq.removeListener) mq.removeListener(onBreak);
+  };
   play();
 }
 
-/* 列数规则：4 张以内一行摆完；5 张以上在 2–4 列里挑「行数最少、留白最少」的方案
-   4→4  5→3  6→3  7→4  8→4  9→3  10→4  12→4 */
-function colsFor(n){
-  if (n <= 0) return 1;
-  if (n <= 4) return n;
-
-  let best = 2, bestRows = Infinity, bestGap = Infinity;
-  for (let c = 2; c <= 4; c++){
-    const rows = Math.ceil(n / c);
-    const gap = rows * c - n;          // 最后一行空出来的位置数
-    if (rows < bestRows ||
-        (rows === bestRows && gap < bestGap) ||
-        (rows === bestRows && gap === bestGap && c > best)) {
-      best = c; bestRows = rows; bestGap = gap;
-    }
-  }
-  return best;
-}
-
-/* 标题色 / 描述色：写成组件的 CSS 变量，导出时一起带走 */
-function applyTheme(src){
-  const sec = $("sbgSection");
-  sec.style.setProperty("--sbg-heading", src.headingColor || "#0f294d");
-  sec.style.setProperty("--sbg-sub", src.subColor || "#4a5f7d");
-  sec.style.setProperty("--sbg-cardtitle", src.cardTitleColor || "#0f294d");
-  sec.style.setProperty("--sbg-text", src.textColor || "#4a5f7d");
-  sec.style.setProperty("--sbg-tag", src.tagColor || "#1a6fe0");
-  sec.style.setProperty("--sbg-tagbg", src.tagBgColor || "#eaf2ff");
-}
-
-/* 编辑时即时刷新卡片（主要给全局背景色用） */
-function refreshCards(){
-  if (!DRAFT) return;
-  $("sbgGrid").innerHTML = (DRAFT.cards || []).map((c) => cardHTML(c, DRAFT.bodyBg)).join("");
-  $("sbgGrid").querySelectorAll(".sbg-card__media").forEach(sbgCarouselInit);
-}
-
+/* ============================================================
+   4. 预览
+   ============================================================ */
 function render(){
-  const cards = SECTION.cards || [];
-  applyTheme(SECTION);
-  $("sbgSection").dataset.align = SECTION.align === "center" ? "center" : "left";
-  $("sbgTitle").textContent = SECTION.title || "";
-  $("sbgSub").textContent = SECTION.subtitle || "";
-  /* 标题和副标题都为空时收起头部，顶部只留 40 / 手机 20 */
-  var hasHead = !!(SECTION.title || "").trim() || !!(SECTION.subtitle || "").trim();
-  $("sbgHead").hidden = !hasHead;
-  $("sbgSection").dataset.head = hasHead ? "1" : "0";
-  $("sbgGrid").dataset.cols = String(colsFor(cards.length));
-  $("sbgGrid").innerHTML = cards.map((c) => cardHTML(c, SECTION.bodyBg)).join("");
-  $("sbgGrid").querySelectorAll(".sbg-card__media").forEach(sbgCarouselInit);
+  if (CURRENT_SLIDER && CURRENT_SLIDER.__ilDestroy){
+    try{ CURRENT_SLIDER.__ilDestroy(); }catch(e){}
+  }
+  $("ilSection").innerHTML = sectionHTML(DATA);
+  CURRENT_SLIDER = $("ilSection").querySelector(".il__slider");
+  if (CURRENT_SLIDER) ilSliderInit(CURRENT_SLIDER);
 }
 
 render();
 
 /* ============================================================
-   3. 编辑器 / 导出（一般不用改）
+   5. 编辑器
    ============================================================ */
 function toast(msg){
-  const t = $("sbgToast");
+  const t = $("ilToast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove("show"), 1800);
 }
 
-function field(label, key, value, placeholder){
-  return `<label class="sbg-field"><span>${label}</span>
-    <input data-f="${key}" value="${esc(value)}" placeholder="${esc(placeholder || "")}">
-  </label>`;
-}
-
-/* 色号处理：A12132 / #A12132 / #a12 都认，统一存成 #A12132 */
-function readHex(str){
-  const s = String(str || "").trim().replace(/^#/, "").replace(/\s/g, "");
-  if (/^[0-9a-fA-F]{3}$/.test(s)) return s.split("").map((c) => c + c).join("").toUpperCase();
-  if (/^[0-9a-fA-F]{6}$/.test(s)) return s.toUpperCase();
-  return "";
-}
-
-/* 一个颜色控件：色块 + 色号输入框；keyAttr 是 data-k 或 data-f */
-function colorField(label, keyAttr, value, allowEmpty, hint){
-  const hex = readHex(value);
-  return `<div class="sbg-field">
-    <span>${label}</span>
-    <div class="sbg-color">
-      <input type="color" class="sbg-swatch" value="${hex ? "#" + hex.toLowerCase() : "#ffffff"}">
-      <input type="text" class="sbg-hex" ${keyAttr} value="${hex}" maxlength="7" spellcheck="false"
-             placeholder="${allowEmpty ? "留空 = 透明" : "如 A12132"}">
+function itemFormHTML(it, i){
+  return `<div class="sbg-item" data-i="${i}">
+    <div class="sbg-item__bar">
+      <span class="sbg-item__no">第 ${i + 1} 张</span>
+      <span class="spacer"></span>
+      <button type="button" class="sbg-mini" data-act="up" title="上移">↑</button>
+      <button type="button" class="sbg-mini" data-act="down" title="下移">↓</button>
+      <button type="button" class="sbg-mini danger" data-act="del" title="删除">✕</button>
     </div>
-    ${hint ? `<div class="sbg-hint">${hint}</div>` : ""}
-  </div>`;
-}
-
-function imgRowHTML(url, ci, ii, n){
-  return `<div class="sbg-imgitem" data-ci="${ci}" data-ii="${ii}">
-    <input data-img="${ii}" value="${esc(url)}" placeholder="图片 URL">
-    <div class="sbg-thumb">${String(url || "").trim() ? `<img src="${esc(url)}" alt="">` : "IMG"}</div>
-    <button type="button" data-imgact="up" ${ii === 0 ? "disabled" : ""}>↑</button>
-    <button type="button" data-imgact="down" ${ii === n - 1 ? "disabled" : ""}>↓</button>
-    <button type="button" data-imgact="del" class="danger">✕</button>
-  </div>`;
-}
-
-function cardItemHTML(c, i, n){
-  const imgs = c.images || [];
-  return `<div class="sbg-carditem" data-i="${i}">
-    <div class="sbg-carditem__head">
-      <b>卡片 ${i + 1}</b>
-      <div class="tools">
-        <button type="button" data-act="up" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button type="button" data-act="down" ${i === n - 1 ? "disabled" : ""}>↓</button>
-        <button type="button" data-act="del" class="danger">删除</button>
+    <div class="sbg-item__body">
+      <div class="sbg-row">
+        <label class="sbg-field"><span>PC 图（按原图宽度，最多 1160）</span>
+          <input data-i="${i}" data-k="pcImg" value="${esc(it.pcImg)}" placeholder="https://... 原图多宽就显示多宽">
+        </label>
+        <label class="sbg-field"><span>手机图（750 宽，可留空）</span>
+          <input data-i="${i}" data-k="mbImg" value="${esc(it.mbImg)}" placeholder="留空 = 手机也用 PC 图">
+        </label>
       </div>
-    </div>
-
-    ${field("标签 tag", "tag", c.tag, "如 Diving")}
-
-    ${field("标题 title", "title", c.title, "卡片标题")}
-
-    <label class="sbg-field"><span>描述 text</span>
-      <textarea data-f="text" rows="4" placeholder="卡片描述">${esc(c.text)}</textarea>
-    </label>
-
-    <div class="sbg-field">
-      <span>图片 images（多张自动轮播）</span>
-      <div class="sbg-imgs" data-imgs="${i}">
-        ${imgs.map((u, ii) => imgRowHTML(u, i, ii, imgs.length)).join("")}
+      <div class="sbg-row">
+        <label class="sbg-field"><span>PC 链接</span>
+          <input data-i="${i}" data-k="href" value="${esc(it.href)}" placeholder="留空 = 这张不可点">
+        </label>
+        <label class="sbg-field"><span>手机链接（可留空）</span>
+          <input data-i="${i}" data-k="mbHref" value="${esc(it.mbHref)}" placeholder="留空 = 用 PC 链接">
+        </label>
       </div>
-      <button type="button" class="sbg-addimg" data-addimg="${i}">＋ 添加图片</button>
+      <label class="sbg-field"><span>图片说明 alt</span>
+        <input data-i="${i}" data-k="alt" value="${esc(it.alt)}" placeholder="可留空，填活动名更友好">
+      </label>
     </div>
-
-    ${field("链接文案 linkText", "linkText", c.linkText, "如 Explore hotels")}
-
-    ${field("跳转链接 link", "link", c.link, "填 URL；留空则整张卡片不可点击")}
   </div>`;
-}
-
-function renderCardImages(ci){
-  const box = document.querySelector('.sbg-imgs[data-imgs="' + ci + '"]');
-  if (!box) return;
-  const arr = DRAFT.cards[ci].images || [];
-  box.innerHTML = arr.map((u, ii) => imgRowHTML(u, ci, ii, arr.length)).join("");
-}
-
-function buildCards(){
-  const box = $("sbgCards");
-  if (!box) return;
-  box.innerHTML = DRAFT.cards.map((c, i) => cardItemHTML(c, i, DRAFT.cards.length)).join("");
 }
 
 function buildForm(){
-  const f = $("sbgForm");
-  f.innerHTML = `
-    <label class="sbg-field"><span>大标题 title</span>
-      <input data-k="title" value="${esc(DRAFT.title)}">
+  const d = DATA;
+  $("ilForm").innerHTML = `
+    <div class="sbg-group">文字</div>
+    <label class="sbg-field"><span>标题（可留空）</span>
+      <input data-k="title" value="${esc(d.title)}" placeholder="留空则不显示标题">
     </label>
-    <label class="sbg-field"><span>副标题 subtitle</span>
-      <input data-k="subtitle" value="${esc(DRAFT.subtitle)}">
+    <label class="sbg-field"><span>副标题（可留空）</span>
+      <input data-k="sub" value="${esc(d.sub)}" placeholder="留空则不显示副标题">
     </label>
-    ${colorField("文字区背景色（全部卡片）", 'data-k="bodyBg"', DRAFT.bodyBg || "", true, "留空 = 透明；设置后所有卡片统一使用，边框自动同色")}
-    <div class="sbg-row sbg-row--4">
-      ${colorField("页面标题色", 'data-k="headingColor"', DRAFT.headingColor || "#0f294d", false, "作用：区块大标题")}
-      ${colorField("副标题色", 'data-k="subColor"', DRAFT.subColor || "#4a5f7d", false, "作用：标题下一行说明")}
-      ${colorField("卡片标题色", 'data-k="cardTitleColor"', DRAFT.cardTitleColor || "#0f294d", false, "作用：卡片里的标题")}
-      ${colorField("描述文字色", 'data-k="textColor"', DRAFT.textColor || "#4a5f7d", false, "作用：卡片里的描述段落")}
+    <div class="sbg-colors">
+      <label class="sbg-field"><span>标题颜色</span>
+        <input type="color" data-k="titleColor" value="${d.titleColor}">
+      </label>
+      <label class="sbg-field"><span>副标题颜色</span>
+        <input type="color" data-k="subColor" value="${d.subColor}">
+      </label>
     </div>
-    <div class="sbg-row">
-      ${colorField("标签文字色", 'data-k="tagColor"', DRAFT.tagColor || "#1a6fe0", false, "作用：卡片左上角小标签")}
-      ${colorField("标签底色", 'data-k="tagBgColor"', DRAFT.tagBgColor || "#eaf2ff")}
+
+    <div class="sbg-group">外层</div>
+    <div class="sbg-field">
+      <span>外层底色（留空 = 透明）</span>
+      <div class="sbg-color2">
+        <input type="color" id="ilWrapBgSw" value="${d.wrapBg || '#ffffff'}" aria-label="外层底色">
+        <input type="text" id="ilWrapBgHex" value="${esc(d.wrapBg || '')}" maxlength="7" spellcheck="false" placeholder="留空 = 透明">
+      </div>
+      <div class="sbg-hint">透明时保持原样；填了颜色后桌面：宽 1160、圆角 16、上 30 / 左右 16 / 下 16（手机：圆角 12、上 20 / 左右 12 / 下 12）</div>
     </div>
-    <label class="sbg-field"><span>卡片文字对齐</span>
-      <select data-k="align">
-        <option value="left"${DRAFT.align === "center" ? "" : " selected"}>左对齐</option>
-        <option value="center"${DRAFT.align === "center" ? " selected" : ""}>居中</option>
-      </select>
+
+    <div class="sbg-group">图片 · 共 ${d.items.length} 张（从上到下就是滑动顺序）</div>
+    ${d.items.map(itemFormHTML).join("")}
+    <button type="button" class="sbg-add" data-act="add">＋ 再加一张图</button>
+
+    <details class="sbg-batch">
+      <summary>批量粘贴图片</summary>
+      <div class="sbg-batch__body">
+        <textarea id="ilBatch" rows="5" placeholder="每行一张：PC图 | 手机图 | PC链接 | 手机链接&#10;后面的列可以省略，用 | 或 Tab 隔开"></textarea>
+        <div class="sbg-hint">会替换上面所有图片，建议先复制一份备着</div>
+        <button type="button" class="sbg-add" data-act="batch">用这些行替换图片</button>
+      </div>
+    </details>
+
+    <div class="sbg-group">轮播</div>
+    <label class="sbg-check"><input type="checkbox" data-k="autoplay"${d.autoplay ? " checked" : ""}> 自动轮播（鼠标移上去暂停）</label>
+    <label class="sbg-field"><span>间隔秒数</span>
+      <input type="number" min="1" max="20" step="0.5" data-k="interval" value="${esc(d.interval)}">
     </label>
-    <div id="sbgCards"></div>
-    <button class="sbg-add" type="button" id="sbgAdd">＋ 添加一张卡片</button>
+    <label class="sbg-check"><input type="checkbox" data-k="newTab"${d.newTab ? " checked" : ""}> 新窗口打开</label>
   `;
-  buildCards();
 }
 
-/* —— 打开 / 关闭 —— */
 function openEditor(){
-  DRAFT = clone(SECTION);
   buildForm();
-  $("sbgEditor").hidden = false;
-  $("sbgForm").scrollTop = 0;
+  $("ilEditor").hidden = false;
+  $("ilForm").scrollTop = 0;
 }
-/* 关闭面板时把草稿落定，避免「改完直接点叉」丢掉内容 */
 function closeEditor(){
-  if (DRAFT) {
-    SECTION = clone(DRAFT);
-    saveData(SECTION);
-    render();
-  }
-  $("sbgEditor").hidden = true;
+  saveData(DATA);
+  render();
+  $("ilEditor").hidden = true;
 }
 
-$("sbgEditBtn").addEventListener("click", openEditor);
-$("sbgClose").addEventListener("click", closeEditor);
-$("sbgEditor").addEventListener("click", (e) => {
-  if (e.target === $("sbgEditor")) closeEditor();
-});
+$("ilEditBtn").addEventListener("click", openEditor);
+$("ilCloseEd").addEventListener("click", closeEditor);
+$("ilEditor").addEventListener("click", (e) => { if (e.target === $("ilEditor")) closeEditor(); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("sbgEditor").hidden) closeEditor();
+  if (e.key === "Escape" && !$("ilEditor").hidden) closeEditor();
 });
 
-/* —— 输入即写进草稿，不重绘，避免光标丢失 —— */
-/* 颜色控件：把色号写回数据 */
-function writeColor(el, hex){
-  if (!el) return;
-  if (el.dataset.k) {
-    DRAFT[el.dataset.k] = hex ? "#" + hex : "";
-    applyTheme(DRAFT);
-    if (el.dataset.k === "bodyBg") refreshCards();
-  } else if (el.dataset.f) {
-    const item = el.closest(".sbg-carditem");
-    if (item) DRAFT.cards[Number(item.dataset.i)][el.dataset.f] = hex ? "#" + hex : "";
-  }
-  queueSave();
-}
-
-$("sbgForm").addEventListener("input", (e) => {
+/* 文字类输入：每敲一下更新数据 + 预览，但不重建表单（不然焦点会丢） */
+$("ilForm").addEventListener("input", (e) => {
   const t = e.target;
 
-  /* 点色块选颜色：同步到右边色号 */
-  if (t.classList.contains("sbg-swatch")) {
-    const hex = readHex(t.value);
-    const txt = t.parentElement.querySelector(".sbg-hex");
-    if (txt) txt.value = hex;
-    writeColor(txt, hex);
-    return;
-  }
-
-  /* 直接输入色号（A12132 / #A12132 / A12 都认） */
-  if (t.classList.contains("sbg-hex")) {
-    const hex = readHex(t.value);
-    if (hex) {
-      const sw = t.parentElement.querySelector(".sbg-swatch");
-      if (sw) sw.value = "#" + hex.toLowerCase();
-      writeColor(t, hex);
-    } else if (!t.value.trim()) {
-      writeColor(t, "");          // 留空 = 不设（文字区背景即透明）
+  /* 外层底色：色块和色号两个输入互相同步；色号留空 = 透明 */
+  if (t.id === "ilWrapBgSw" || t.id === "ilWrapBgHex"){
+    let hex;
+    if (t.id === "ilWrapBgSw"){
+      hex = t.value;                                  /* 取色器永远给 #rrggbb */
+    } else {
+      const raw = t.value.trim();
+      if (!raw) hex = "";
+      else if (/^#[0-9a-f]{6}$/i.test(raw)) hex = raw.toLowerCase();
+      else return;                                    /* 没输完 / 格式不对先不动 */
     }
+    DATA.wrapBg = hex;
+    const sw = $("ilWrapBgSw"), tx = $("ilWrapBgHex");
+    if (sw && hex) sw.value = hex;
+    if (tx && tx.value.trim().toLowerCase() !== hex) tx.value = hex;
+    saveData(DATA);
+    render();
     return;
   }
 
-  if (t.dataset.k) {
-    DRAFT[t.dataset.k] = t.value;
-    applyTheme(DRAFT);
-    if (t.dataset.k === "bodyBg") refreshCards();
-    queueSave();
-    return;
+  const k = t.dataset.k;
+  if (!k) return;
+  if (t.dataset.i != null && t.dataset.i !== ""){
+    DATA.items[+t.dataset.i][k] = t.value;
+  } else if (k === "newTab" || k === "autoplay"){
+    DATA[k] = t.checked;
+  } else {
+    DATA[k] = t.value;
   }
-
-  /* 图片地址输入 */
-  if (t.dataset.img !== undefined) {
-    const row = t.closest(".sbg-imgitem");
-    if (!row) return;
-    const ci = Number(row.dataset.ci);
-    const ii = Number(row.dataset.ii);
-    DRAFT.cards[ci].images[ii] = t.value;
-    const thumb = row.querySelector(".sbg-thumb");
-    if (thumb) {
-      thumb.innerHTML = String(t.value || "").trim()
-        ? `<img src="${esc(t.value.trim())}" alt="">`
-        : "IMG";
-    }
-    queueSave();
-    return;
-  }
-
-  if (!t.dataset.f) return;
-
-  const item = t.closest(".sbg-carditem");
-  if (!item) return;
-  const i = Number(item.dataset.i);
-  DRAFT.cards[i][t.dataset.f] = t.value;
-  queueSave();
+  saveData(DATA);
+  render();
 });
 
-/* 色号输错/没输完时，失焦还原成有效值 */
-$("sbgForm").addEventListener("blur", (e) => {
-  const t = e.target;
-  if (!t.classList || !t.classList.contains("sbg-hex")) return;
-  const hex = readHex(t.value);
-  t.value = hex;
-  if (hex) {
-    const sw = t.parentElement.querySelector(".sbg-swatch");
-    if (sw) sw.value = "#" + hex.toLowerCase();
-  }
+/* 色号输入框失焦时，没输完的恢复成当前生效的值 */
+$("ilForm").addEventListener("blur", (e) => {
+  if (e.target.id === "ilWrapBgHex") e.target.value = DATA.wrapBg || "";
 }, true);
 
-/* —— 排序 / 删除 / 新增 —— */
-$("sbgForm").addEventListener("click", (e) => {
-  const addBtn = e.target.closest("#sbgAdd");
-  if (addBtn) {
-    DRAFT.cards.push({ tag: "", title: "New card", text: "", images: [], bg: "", link: "", linkText: "Explore hotels" });
-    buildCards();
-    queueSave();
-    $("sbgForm").scrollTop = $("sbgForm").scrollHeight;
-    return;
-  }
-
-  /* 加一张图片 */
-  const addImg = e.target.closest("button[data-addimg]");
-  if (addImg) {
-    const ci = Number(addImg.dataset.addimg);
-    DRAFT.cards[ci].images.push("");
-    renderCardImages(ci);
-    queueSave();
-    return;
-  }
-
-  /* 清除文字区底色 */
-  const clearBg = e.target.closest("button[data-clearbg]");
-  if (clearBg) {
-    const item = clearBg.closest(".sbg-carditem");
-    const ci = Number(item.dataset.i);
-    DRAFT.cards[ci].bg = "";
-    const input = item.querySelector('input[data-f="bg"]');
-    if (input) input.value = "";
-    const sw = item.querySelector(".sbg-swatch");
-    if (sw) sw.value = "#ffffff";
-    queueSave();
-    return;
-  }
-
-  /* 单张图片的排序 / 删除 */
-  const imgBtn = e.target.closest("button[data-imgact]");
-  if (imgBtn) {
-    const row = imgBtn.closest(".sbg-imgitem");
-    const ci = Number(row.dataset.ci);
-    const ii = Number(row.dataset.ii);
-    const arr = DRAFT.cards[ci].images;
-    const act = imgBtn.dataset.imgact;
-    if (act === "del") {
-      arr.splice(ii, 1);
-    } else if (act === "up" && ii > 0) {
-      [arr[ii - 1], arr[ii]] = [arr[ii], arr[ii - 1]];
-    } else if (act === "down" && ii < arr.length - 1) {
-      [arr[ii + 1], arr[ii]] = [arr[ii], arr[ii + 1]];
-    }
-    renderCardImages(ci);
-    queueSave();
-    return;
-  }
-
-  const btn = e.target.closest("button[data-act]");
+/* 增删、排序、批量导入：要重建表单 */
+$("ilForm").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act]");
   if (!btn) return;
-  const item = btn.closest(".sbg-carditem");
-  const i = Number(item.dataset.i);
+  const act = btn.dataset.act;
+  const card = btn.closest(".sbg-item");
+  const i = card ? +card.dataset.i : -1;
+  const scroll = $("ilForm").scrollTop;
 
-  if (btn.dataset.act === "del") {
-    DRAFT.cards.splice(i, 1);
-  } else if (btn.dataset.act === "up" && i > 0) {
-    [DRAFT.cards[i - 1], DRAFT.cards[i]] = [DRAFT.cards[i], DRAFT.cards[i - 1]];
-  } else if (btn.dataset.act === "down" && i < DRAFT.cards.length - 1) {
-    [DRAFT.cards[i + 1], DRAFT.cards[i]] = [DRAFT.cards[i], DRAFT.cards[i + 1]];
+  if (act === "add"){
+    if (DATA.items.length >= 12){ toast("最多 12 张"); return; }
+    DATA.items.push(normalizeItem({}));
+  } else if (act === "del"){
+    if (DATA.items.length <= 1){ toast("至少留一张"); return; }
+    DATA.items.splice(i, 1);
+  } else if (act === "up"){
+    if (i <= 0) return;
+    const t = DATA.items[i - 1];
+    DATA.items[i - 1] = DATA.items[i];
+    DATA.items[i] = t;
+  } else if (act === "down"){
+    if (i < 0 || i >= DATA.items.length - 1) return;
+    const t = DATA.items[i + 1];
+    DATA.items[i + 1] = DATA.items[i];
+    DATA.items[i] = t;
+  } else if (act === "batch"){
+    const raw = ($("ilBatch") || {}).value || "";
+    const rows = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!rows.length){ toast("还没有内容"); return; }
+    const items = rows.slice(0, 12).map((line) => {
+      const p = line.split(/\t|\s*\|\s*/).map((s) => s.trim());
+      return normalizeItem({ pcImg: p[0], mbImg: p[1], href: p[2], mbHref: p[3], alt: p[4] });
+    });
+    DATA.items = items;
+    toast("已导入 " + items.length + " 张");
+  } else {
+    return;
   }
-  buildCards();
-  queueSave();
-});
 
-/* —— 应用 —— */
-$("sbgClearAll").addEventListener("click", () => {
-  const n = DRAFT.cards.length;
-  if (!confirm("清空所有卡片的内容（文字、图片、链接）？颜色设置会保留。")) return;
-  DRAFT.title = "";
-  DRAFT.subtitle = "";
-  DRAFT.cards = Array.from({ length: n }, () => ({
-    tag: "", title: "", text: "", images: [], bg: "", link: "", linkText: ""
-  }));
-  buildForm();
-  queueSave();
-  toast("内容已清空");
-});
-
-$("sbgApply").addEventListener("click", () => {
-  SECTION = clone(DRAFT);
-  saveData(SECTION);
+  saveData(DATA);
   render();
-  $("sbgEditor").hidden = true;
+  buildForm();
+  $("ilForm").scrollTop = scroll;
+});
+
+$("ilApply").addEventListener("click", () => {
+  saveData(DATA);
+  render();
+  $("ilEditor").hidden = true;
   toast("已保存");
 });
 
-/* —— 恢复默认 —— */
-$("sbgReset").addEventListener("click", () => {
-  DRAFT = clone(DEFAULT_SECTION);
-  SECTION = clone(DEFAULT_SECTION);
-  clearLocal();
+$("ilReset").addEventListener("click", () => {
+  DATA = clone(DEFAULT_DATA);
+  try{ localStorage.removeItem(STORE_KEY); localStorage.removeItem(OLD_KEY); }catch(e){}
   render();
   buildForm();
-  toast("已恢复默认内容");
+  toast("已恢复默认");
 });
 
-/* —— 导出静态 HTML（不带脚本，可直接贴投放后台）—— */
-$("sbgCopy").addEventListener("click", async () => {
-  SECTION = clone(DRAFT);
-  saveData(SECTION);
+/* 清空全部内容：文字、图片、链接都清掉，颜色和轮播设置保留 */
+$("ilClearAll").addEventListener("click", () => {
+  if (!confirm("清空所有内容（标题、副标题、图片、链接）？颜色和轮播设置会保留。")) return;
+  DATA.title = "";
+  DATA.sub = "";
+  DATA.items = [normalizeItem({})];
+  saveData(DATA);
   render();
+  buildForm();
+  toast("内容已清空");
+});
 
-  const style = $("sbg-component-style").textContent;
-  const html = "<!-- Card section -->\n<style>\n" + style.trim() + "\n</style>\n\n" +
-               $("sbgSection").outerHTML + "\n\n" +
-               "<script>\n" + sbgCarouselInit.toString() + "\n" +
-               "document.querySelectorAll('.sbg-card__media').forEach(sbgCarouselInit);\n</" + "script>";
-
-  try {
-    await navigator.clipboard.writeText(html);
-    toast("静态 HTML 已复制");
-  } catch (err) {
+/* ============================================================
+   6. 复制
+   ============================================================ */
+function copyText(text, okMsg){
+  function done(){
+    toast(okMsg);
+  }
+  function fallback(){
     const ta = document.createElement("textarea");
-    ta.value = html;
+    ta.value = text;
     ta.style.position = "fixed";
     ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand("copy");
+    try{ document.execCommand("copy"); }catch(e){}
     document.body.removeChild(ta);
-    toast("静态 HTML 已复制");
+    done();
   }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else {
+    fallback();
+  }
+}
+
+/* 静态 HTML：样式 + 结构 + 轮播脚本，直接贴投放后台的自定义 HTML */
+$("ilCopy").addEventListener("click", () => {
+  saveData(DATA);
+  render();
+
+  const style = $("il-component-style").textContent;
+  /* 页面框架可能在脚本之后才把这段 HTML 插进 DOM，或者插完又重渲染一次，
+     所以重复 mount：已经初始化过的（带 __ilDestroy）跳过，新出现的补上 */
+  const mount = [
+    "(function(){",
+    "  function mount(){",
+    "    Array.prototype.slice.call(document.querySelectorAll('.il__slider')).forEach(function(el){",
+    "      var track = el.querySelector('.il__track');",
+    "      if (el.__ilDestroy && el.__ilTrack === track) return;  /* 已经挂过且没被换掉 */",
+    "      try{",
+    "        if (el.__ilDestroy) el.__ilDestroy();",
+    "        ilSliderInit(el);",
+    "      }catch(e){}",
+    "    });",
+    "  }",
+    "  mount();",
+    "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);",
+    "  window.addEventListener('load', mount);",
+    "  setTimeout(mount, 500);",
+    "  setTimeout(mount, 1500);",
+    "  /* 长期盯着：tab 切过去才插进来的内容、或者框架重渲染出来的新节点，都能补挂上 */",
+    "  var busy = false;",
+    "  function schedule(){",
+    "    if (busy) return;",
+    "    busy = true;",
+    "    setTimeout(function(){ busy = false; mount(); }, 250);",
+    "  }",
+    "  if (window.MutationObserver){",
+    "    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });",
+    "  }",
+    "  document.addEventListener('click', schedule, true);",
+    "  window.addEventListener('hashchange', schedule);",
+    "})();"
+  ].join("\n");
+
+  const html = "<!-- Image slider with links -->\n" +
+               "<style>\n" + style.trim() + "\n</style>\n\n" +
+               $("ilSection").innerHTML.trim() + "\n\n" +
+               "<script>\n" + ilSliderInit.toString() + "\n" + mount + "\n</" + "script>";
+
+  copyText(html, "静态 HTML 已复制");
+});
+
+/* 图片 JSON：对应投放后台 photos-text 的 imageItemsInfo */
+$("ilJson").addEventListener("click", () => {
+  const arr = DATA.items.map((it) => ({
+    id: it.id,
+    imageOnline: it.pcImg,
+    imageMobile: it.mbImg,
+    deepLinkOnline: it.href,
+    deepLinkMobile: it.mbHref || it.href
+  }));
+  copyText(JSON.stringify(arr, null, 2), "图片 JSON 已复制");
 });
 </script>
 </body>
